@@ -48,7 +48,11 @@ $body = [ordered]@{
 
 $tempFile = Join-Path $env:TEMP ("branch-protection-{0}.json" -f [guid]::NewGuid().ToString("N"))
 try {
-    $body | Set-Content -Path $tempFile -Encoding UTF8
+    # UTF-8 sin BOM: la API de GitHub rechaza un BOM al inicio del JSON.
+    [System.IO.File]::WriteAllText(
+        $tempFile,
+        $body,
+        (New-Object System.Text.UTF8Encoding($false)))
 
     Write-Host "Aplicando protección a $Repository/$Branch ..."
     gh api -X PUT "repos/$Repository/branches/$Branch/protection" --input $tempFile
