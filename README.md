@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="src/DnsEasySwitchit/Assets/app.ico" alt="DNS Easy Switchit" width="96" height="96" />
+<img src="docs/images/logo.png" alt="Logotipo de DNS Easy Switchit" width="96" height="96" />
 
 # DNS Easy Switchit
 
