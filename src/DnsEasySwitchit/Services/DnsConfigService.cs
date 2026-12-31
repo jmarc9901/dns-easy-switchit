@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using DnsEasySwitchit.Models;
 
@@ -11,16 +14,20 @@ public sealed class DnsConfigService
         PropertyNameCaseInsensitive = true,
     };
 
+    private const int MaxServersPerFamily = 16;
+
     private readonly string _netshExecutable;
 
-    public DnsConfigService(string netshExecutable = "netsh.exe")
+    public DnsConfigService(string? netshExecutable = null)
     {
-        if (string.IsNullOrWhiteSpace(netshExecutable))
-        {
-            throw new ArgumentException("El ejecutable de netsh no puede estar vacío.", nameof(netshExecutable));
-        }
+        _netshExecutable = string.IsNullOrWhiteSpace(netshExecutable)
+            ? Path.Combine(Environment.SystemDirectory, "netsh.exe")
+            : netshExecutable;
 
-        _netshExecutable = netshExecutable;
+        if (!Path.IsPathFullyQualified(_netshExecutable))
+        {
+            throw new ArgumentException("El ejecutable de netsh debe usar una ruta absoluta.", nameof(netshExecutable));
+        }
     }
 
     private const string ScriptHeader = """
@@ -155,25 +162,36 @@ $v6 = @((Get-DnsClientServerAddress -InterfaceIndex $idx -AddressFamily IPv6 -Er
             throw new ArgumentException("Debe indicar al menos una familia DNS.", nameof(ipv4));
         }
 
+        // Valida las direcciones antes de llegar a PowerShell. Esto protege también las
+        // restauraciones de copias dañadas o manipuladas.
+        ipv4 = NormalizeFamily(ipv4, AddressFamily.InterNetwork, "IPv4");
+        ipv6 = NormalizeFamily(ipv6, AddressFamily.InterNetworkV6, "IPv6");
+
+        if (!File.Exists(_netshExecutable))
+        {
+            throw new InvalidOperationException("No se encontró netsh.exe en la carpeta del sistema.");
+        }
+
         var setFamilyFunction = """
 function Set-DnsFamily([string]$family, [bool]$automatic, [string[]]$servers) {
     if ($automatic) {
-        $out = & netsh.exe interface $family set dnsservers "name=$name" source=dhcp 2>&1
+        $out = & $netsh interface $family set dnsservers "name=$name" source=dhcp 2>&1
         if ($LASTEXITCODE -ne 0) { throw "No se pudo configurar $family en modo automático: $($out -join ' ')" }
         return
     }
     if ($servers.Count -eq 0) { throw "La lista de servidores DNS de $family está vacía." }
-    $out = & netsh.exe interface $family set dnsservers "name=$name" source=static "address=$($servers[0])" register=primary validate=no 2>&1
+    $out = & $netsh interface $family set dnsservers "name=$name" source=static "address=$($servers[0])" register=primary validate=no 2>&1
     if ($LASTEXITCODE -ne 0) { throw "No se pudo configurar $family : $($out -join ' ')" }
     for ($i = 1; $i -lt $servers.Count; $i++) {
-        $out = & netsh.exe interface $family add dnsservers "name=$name" "address=$($servers[$i])" "index=$($i + 1)" validate=no 2>&1
+        $out = & $netsh interface $family add dnsservers "name=$name" "address=$($servers[$i])" "index=$($i + 1)" validate=no 2>&1
         if ($LASTEXITCODE -ne 0) { throw "No se pudo añadir el servidor DNS de $family : $($out -join ' ')" }
     }
 }
-""".Replace("netsh.exe", _netshExecutable, StringComparison.Ordinal);
+""";
 
         var lines = new List<string>
         {
+            $"$netsh = {SingleQuote(_netshExecutable)}",
             $"$idx = {adapter.InterfaceIndex.ToString(CultureInfo.InvariantCulture)}",
             "$adapter = Get-NetAdapter -InterfaceIndex $idx -ErrorAction Stop",
             "$name = [string]$adapter.Name",
@@ -192,6 +210,72 @@ function Set-DnsFamily([string]$family, [bool]$automatic, [string[]]$servers) {
 
         var script = ScriptHeader + "\n" + string.Join('\n', lines) + "\n";
         await PowerShellRunner.RunAsync(script, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static FamilyDnsState? NormalizeFamily(FamilyDnsState? state, AddressFamily family, string label)
+    {
+        if (state is null)
+        {
+            return null;
+        }
+
+        if (state.IsAutomatic)
+        {
+            return FamilyDnsState.Automatic;
+        }
+
+        var servers = state.Servers ?? new List<string>();
+        if (servers.Count == 0)
+        {
+            throw new ArgumentException($"La lista de servidores DNS {label} está vacía.");
+        }
+
+        if (servers.Count > MaxServersPerFamily)
+        {
+            throw new ArgumentException($"La lista de servidores DNS {label} supera el máximo de {MaxServersPerFamily} direcciones.");
+        }
+
+        var normalized = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var server in servers)
+        {
+            if (!DnsAddressValidator.TryParseStrict(server, family, out var address) ||
+                !IsAcceptableServerAddress(address))
+            {
+                throw new ArgumentException($"La lista de servidores DNS {label} contiene una dirección no válida.");
+            }
+
+            var addressText = address.ToString();
+            if (!seen.Add(addressText))
+            {
+                throw new ArgumentException($"La lista de servidores DNS {label} contiene una dirección repetida.");
+            }
+
+            normalized.Add(addressText);
+        }
+
+        return FamilyDnsState.FromServers(normalized);
+    }
+
+    private static bool IsAcceptableServerAddress(IPAddress address)
+    {
+        if (IPAddress.IsLoopback(address) ||
+            address.Equals(IPAddress.Any) ||
+            address.Equals(IPAddress.IPv6Any) ||
+            address.Equals(IPAddress.Broadcast) ||
+            address.IsIPv4MappedToIPv6)
+        {
+            return false;
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var firstByte = address.GetAddressBytes()[0];
+            return firstByte != 0 && firstByte < 224;
+        }
+
+        return !address.IsIPv6Multicast;
     }
 
     private static string BuildFamilyCall(string family, FamilyDnsState state)

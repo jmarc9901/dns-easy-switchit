@@ -11,12 +11,21 @@
     <AssemblyName>DnsEasySwitchit</AssemblyName>
     <RootNamespace>DnsEasySwitchit</RootNamespace>
     <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
     <Product>DNS Easy Switchit</Product>
     <AssemblyTitle>DNS Easy Switchit</AssemblyTitle>
     <Description>Herramienta de escritorio para configurar, probar y restaurar servidores DNS en Windows. Hecha en Santiago de Cuba.</Description>
     <Authors>Juan Marcos Bravo Medina - JMarc</Authors>
     <Company>Juan Marcos Bravo Medina - JMarc</Company>
     <Copyright>© 2026 Juan Marcos Bravo Medina - JMarc</Copyright>
+    <NeutralLanguage>es</NeutralLanguage>
+    <RepositoryUrl>https://github.com/jmarc9901/dns-easy-switchit</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/jmarc9901/dns-easy-switchit</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>dns;windows;wpf;network;dns-switcher;dns-benchmark</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -6,12 +7,30 @@ namespace DnsEasySwitchit.Services;
 
 public static class PowerShellRunner
 {
+    private static readonly string PowerShellPath = Path.Combine(
+        Environment.SystemDirectory,
+        "WindowsPowerShell",
+        "v1.0",
+        "powershell.exe");
+
+    private static readonly string SystemModulePath = Path.Combine(
+        Environment.SystemDirectory,
+        "WindowsPowerShell",
+        "v1.0",
+        "Modules");
+
     public static async Task<string> RunAsync(string script, CancellationToken cancellationToken = default)
     {
+        if (!File.Exists(PowerShellPath))
+        {
+            throw new InvalidOperationException("No se encontró Windows PowerShell en la carpeta del sistema.");
+        }
+
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var startInfo = new ProcessStartInfo
         {
-            FileName = "powershell.exe",
+            FileName = PowerShellPath,
+            WorkingDirectory = Environment.SystemDirectory,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -20,6 +39,10 @@ public static class PowerShellRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+
+        // El proceso se ejecuta como administrador. Se limita la carga de módulos a la carpeta
+        // del sistema para que no se carguen módulos desde una ruta controlada por el usuario.
+        startInfo.Environment["PSModulePath"] = SystemModulePath;
 
         startInfo.ArgumentList.Add("-NoLogo");
         startInfo.ArgumentList.Add("-NoProfile");

@@ -11,11 +11,15 @@ namespace DnsEasySwitchit.Services;
 /// </summary>
 public sealed class BackupStore
 {
+    private const long MaxBackupFileBytes = 1024 * 1024;
+    private const int MaxBackupEntries = 256;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        MaxDepth = 16,
     };
 
     private readonly string _filePath;
@@ -62,23 +66,32 @@ public sealed class BackupStore
     {
         try
         {
-            if (!File.Exists(_filePath))
+            var file = new FileInfo(_filePath);
+            if (!file.Exists || file.Length > MaxBackupFileBytes)
             {
                 return;
             }
 
             var json = File.ReadAllText(_filePath);
             var stored = JsonSerializer.Deserialize<Dictionary<string, AdapterBackup>>(json, JsonOptions);
-            if (stored is null)
+            if (stored is null || stored.Count > MaxBackupEntries)
             {
                 return;
             }
 
             _backups = new Dictionary<string, AdapterBackup>(stored, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var key in _backups.Where(pair => pair.Value is null).Select(pair => pair.Key).ToList())
+            {
+                _backups.Remove(key);
+            }
+
             foreach (var backup in _backups.Values)
             {
                 backup.IPv4 ??= new FamilyDnsState();
                 backup.IPv6 ??= new FamilyDnsState();
+                backup.IPv4.Servers ??= new List<string>();
+                backup.IPv6.Servers ??= new List<string>();
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

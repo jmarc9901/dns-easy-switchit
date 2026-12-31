@@ -173,6 +173,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _syncingSelection = false;
+            AppLog.Error("No se pudieron leer los adaptadores de red.", ex);
             AdaptersEmptyText.Text = "No se pudieron leer los adaptadores de red.";
             AdaptersEmptyText.Visibility = Visibility.Visible;
             AdaptersList.Visibility = Visibility.Collapsed;
@@ -396,7 +397,12 @@ public partial class MainWindow : Window
 
         var valid = TryParseCustomDns(out _, out _, out var error);
 
-        if (valid)
+        // En el estado inicial los campos están vacíos: no se muestra un error de
+        // «obligatorio» hasta que la persona empieza a escribir o elige un perfil.
+        var pristine = string.IsNullOrWhiteSpace(Ipv4Box.Text) &&
+                       string.IsNullOrWhiteSpace(Ipv6Box.Text);
+
+        if (valid || pristine)
         {
             ValidationText.Text = string.Empty;
             ValidationText.Visibility = Visibility.Collapsed;
@@ -461,8 +467,7 @@ public partial class MainWindow : Window
 
         foreach (var token in tokens)
         {
-            if (!IPAddress.TryParse(token, out var address) ||
-                address.AddressFamily != family ||
+            if (!DnsAddressValidator.TryParseStrict(token, family, out var address) ||
                 !IsUsableDnsAddress(address))
             {
                 error = $"La dirección {familyLabel} «{token}» no es válida.";
@@ -624,11 +629,13 @@ public partial class MainWindow : Window
                 ShowInfo(successMessage, InfoKind.Success);
             }
 
+            AppLog.Info($"Cambio de DNS completado en {adapter.Name} (índice {adapter.InterfaceIndex}); restauración de copia: {consumeBackup}.");
             return true;
         }
         catch (Exception ex)
         {
             var message = ex.Message;
+            AppLog.Error($"Fallo al aplicar la configuración DNS en {adapter.Name} (índice {adapter.InterfaceIndex}).", ex);
 
             if (applyStarted && previous is not null)
             {
@@ -714,6 +721,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLog.Error("Fallo durante la búsqueda de servidores DNS.", ex);
             _searchResults.Clear();
             SearchEmptyState.Visibility = Visibility.Visible;
             SearchEmptyTitle.Text = "No se pudo completar la búsqueda";
