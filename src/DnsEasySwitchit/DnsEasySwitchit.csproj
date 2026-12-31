@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <AssemblyName>DnsEasySwitchit</AssemblyName>
+    <RootNamespace>DnsEasySwitchit</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>DNS Easy Switchit</Product>
+    <AssemblyTitle>DNS Easy Switchit</AssemblyTitle>
+    <Description>Herramienta de escritorio para configurar, probar y restaurar servidores DNS en Windows. Hecha en Santiago de Cuba.</Description>
+    <Authors>Juan Marcos Bravo Medina - JMarc</Authors>
+    <Company>Juan Marcos Bravo Medina - JMarc</Company>
+    <Copyright>© 2026 Juan Marcos Bravo Medina - JMarc</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+</Project>

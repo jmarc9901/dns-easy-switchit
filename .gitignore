@@ -1,0 +1,28 @@
+# Salida de compilación
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+publish/
+
+# Visual Studio e IDE
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.userprefs
+*.sln.docstates
+
+# Pruebas y paquetes
+TestResults/
+*.nupkg
+*.snupkg
+
+# Archivos temporales
+.preview/
+.smoke/
+.icon-build/
+*.log
