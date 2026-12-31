@@ -1,0 +1,41 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  security-events: write
+  contents: read
+
+jobs:
+  analizar:
+    name: Analizar C#
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          build-mode: manual
+
+      - name: Instalar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Compilar para el análisis
+        run: dotnet build DnsEasySwitchit.sln -c Release
+
+      - name: Realizar el análisis CodeQL
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:csharp"

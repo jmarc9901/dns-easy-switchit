@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Construir y publicar release
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Calcular versión
+        id: version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag -replace '^v', ''
+          "tag=$tag"        | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Release $tag (versión $version)"
+
+      - name: Restaurar dependencias
+        run: dotnet restore DnsEasySwitchit.sln
+
+      - name: Compilar en Release
+        run: dotnet build DnsEasySwitchit.sln -c Release --no-restore
+
+      - name: Ejecutar pruebas unitarias
+        run: >
+          dotnet test DnsEasySwitchit.sln -c Release --no-build
+          --filter "Category!=Integration"
+
+      - name: Publicar (dependiente del runtime)
+        run: >
+          dotnet publish src/DnsEasySwitchit/DnsEasySwitchit.csproj
+          -c Release --self-contained false
+          -p:Version=${{ steps.version.outputs.version }}
+          -o dist/framework-dependent
+
+      - name: Publicar (autocontenido, un solo exe)
+        run: >
+          dotnet publish src/DnsEasySwitchit/DnsEasySwitchit.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=embedded
+          -p:Version=${{ steps.version.outputs.version }}
+          -o dist/selfcontained
+
+      - name: Comprimir artefactos y generar checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+
+          $selfZip = "DnsEasySwitchit-$version-win-x64.zip"
+          $fdZip   = "DnsEasySwitchit-$version-win-x64-framework-dependent.zip"
+          $sumFile = "DnsEasySwitchit-$version-checksums.txt"
+
+          Compress-Archive -Path 'dist/selfcontained/*' -DestinationPath $selfZip -Force
+          Compress-Archive -Path 'dist/framework-dependent/*' -DestinationPath $fdZip -Force
+
+          $hashes = Get-FileHash -Algorithm SHA256 -Path $selfZip, $fdZip
+          $lines = $hashes | ForEach-Object { "{0}  {1}" -f $_.Hash, (Split-Path $_.Path -Leaf) }
+          $lines | Set-Content -Path $sumFile -Encoding ascii
+
+          Write-Host "Artefactos:"
+          Get-ChildItem -Path $selfZip, $fdZip, $sumFile | Format-Table Name, Length
+
+      - name: Extraer notas desde CHANGELOG
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\].*?(?=^## \[|\z)"
+          $match = [regex]::Match($changelog, $pattern)
+          if ($match.Success) {
+            $match.Value.Trim() | Set-Content -Path release-notes.md -Encoding utf8
+          } else {
+            "Consulta el [CHANGELOG](CHANGELOG.md) para conocer los cambios de esta versión." |
+              Set-Content -Path release-notes.md -Encoding utf8
+          }
+
+      - name: Crear release en GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          $version = '${{ steps.version.outputs.version }}'
+          gh release create $tag `
+            "DnsEasySwitchit-$version-win-x64.zip" `
+            "DnsEasySwitchit-$version-win-x64-framework-dependent.zip" `
+            "DnsEasySwitchit-$version-checksums.txt" `
+            --title "DNS Easy Switchit $tag" `
+            --notes-file release-notes.md `
+            --verify-tag
+
+      - name: Subir artefactos de compilación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-binarios
+          path: |
+            DnsEasySwitchit-*.zip
+            DnsEasySwitchit-*checksums.txt
+          if-no-files-found: ignore

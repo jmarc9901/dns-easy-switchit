@@ -26,3 +26,24 @@ TestResults/
 .smoke/
 .icon-build/
 *.log
+
+# Salidas de empaquetado local
+artifacts/
+publish/
+*.zip
+!docs/**/*.zip
+
+# Artefactos de automatización de capturas
+docs/screenshots/capture-result.json
+
+# Cobertura y resultados de pruebas
+coverage/
+*.coverage
+*.trx
+
+# Certificados y secretos
+*.pfx
+*.snk
+.env
+.env.*
+secrets.*

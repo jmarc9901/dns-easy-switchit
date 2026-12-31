@@ -1,0 +1,59 @@
+name: Sugerir una mejora
+description: Propón una nueva función o mejora para DNS Easy Switchit.
+title: "[Mejora]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por ayudar a mejorar la herramienta. Revisa antes los issues abiertos para evitar duplicados.
+
+  - type: textarea
+    id: problema
+    attributes:
+      label: ¿Qué problema o necesidad resuelve?
+      description: Describe la situación concreta que motiva la sugerencia.
+      placeholder: Siempre tengo que cambiar manualmente entre el DNS del trabajo y el de casa...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solucion
+    attributes:
+      label: Solución propuesta
+      description: Cómo te imaginas que funcionaría.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas que consideraste
+      description: Otras formas de resolverlo o funciones similares en otras herramientas.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área de la aplicación
+      multiple: true
+      options:
+        - Configuración / aplicación de DNS
+        - Búsqueda y medición de latencia
+        - Copias de seguridad / restauración
+        - Interfaz / accesibilidad / idioma
+        - Instalación / actualizaciones
+        - CI / empaquetado / documentación
+        - Otra
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribucion
+    attributes:
+      label: ¿Te animas a contribuir?
+      options:
+        - label: Estaría dispuesto/a a abrir un pull request con esta mejora.
+          required: false

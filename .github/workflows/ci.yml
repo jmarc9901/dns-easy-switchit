@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Compilar, probar y empaquetar (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restaurar dependencias
+        run: dotnet restore DnsEasySwitchit.sln
+
+      - name: Compilar en Release (advertencias como errores)
+        run: dotnet build DnsEasySwitchit.sln -c Release --no-restore -p:TreatWarningsAsErrors=true
+
+      - name: Ejecutar pruebas unitarias
+        run: >
+          dotnet test DnsEasySwitchit.sln -c Release --no-build
+          --filter "Category!=Integration"
+          --logger "trx;LogFileName=unit-tests.trx"
+          --results-directory TestResults
+
+      - name: Verificar publicación dependiente del runtime
+        run: >
+          dotnet publish src/DnsEasySwitchit/DnsEasySwitchit.csproj
+          -c Release --self-contained false -o artifacts/fd-smoke
+
+      - name: Subir resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: TestResults/*.trx
+          if-no-files-found: ignore

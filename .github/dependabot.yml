@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencias"
+      - "nuget"
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      testing:
+        patterns:
+          - "Microsoft.NET.Test.Sdk"
+          - "xunit*"
+      # El proyecto no tiene dependencias NuGet de producción hoy en día;
+      # la agrupación deja preparado el mantenimiento futuro.
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencias"
+      - "github-actions"
+    commit-message:
+      prefix: "ci(deps)"

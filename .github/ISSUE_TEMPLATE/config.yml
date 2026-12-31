@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Seguridad y vulnerabilidades
+    url: https://github.com/jmarc9901/dns-easy-switchit/security/advisories/new
+    about: No publiques vulnerabilidades en issues públicos. Usa un reporte privado.
+  - name: Discusiones y preguntas de uso
+    url: https://github.com/jmarc9901/dns-easy-switchit/discussions
+    about: Para dudas de uso, ideas abiertas y conversación general (si las discusiones están activadas).
